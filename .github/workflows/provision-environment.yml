@@ -7,8 +7,8 @@ on:
         description: Formulario de Port (JSON)
         required: true
         type: string
-      port_run_id:
-        description: ID de la ejecución en Port
+      port_context:
+        description: Contexto JSON de Port Workflow, incluido el ID de ejecución del nodo
         required: false
         type: string
         default: ""
@@ -21,7 +21,7 @@ jobs:
   provision:
     runs-on: ubuntu-latest
     env:
-      PORT_RUN_ID: ${{ inputs.port_run_id }}
+      PORT_WORKFLOW_NODE_RUN_ID: ${{ inputs.port_context != '' && (fromJSON(inputs.port_context).workflow_node_run_id || fromJSON(inputs.port_context).workflowNodeRunId || fromJSON(inputs.port_context).node_run_id || fromJSON(inputs.port_context).nodeRunId || '') || '' }}
       PORT_CLIENT_ID: ${{ secrets.PORT_CLIENT_ID }}
       PORT_CLIENT_SECRET: ${{ secrets.PORT_CLIENT_SECRET }}
       PORT_API_URL: ${{ vars.PORT_API_URL }}
@@ -49,9 +49,9 @@ jobs:
 
       - run: echo "GH_TOKEN=${{ steps.app.outputs.token }}" >> "$GITHUB_ENV"
 
-      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-log@main
+      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-workflow-report@main
         with:
-          message: "⏳ [1/4] Creando repositorio de infraestructura del entorno ${{ steps.form.outputs.env_name }}..."
+          log_message: "[1/4] Creando repositorio de infraestructura del entorno ${{ steps.form.outputs.env_name }}..."
 
       - name: Crear repo del entorno desde template
         uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/create-from-template@main
@@ -77,18 +77,18 @@ jobs:
           gh variable set AWS_REGION    --body "$REGION" -R "$REPO"
           gh variable set TF_STATE_KEY  --body "envs/$ENV_NAME/terraform.tfstate" -R "$REPO"
 
-      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-log@main
+      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-workflow-report@main
         with:
-          message: "⏳ [1/4] Aplicando configuración (PR + merge)..."
+          log_message: "[1/4] Aplicando configuración (PR + merge)..."
 
       - name: Fusionar placeholders
         uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/merge-placeholding@main
         with:
           repo: ${{ github.repository_owner }}/${{ steps.form.outputs.env_name }}-account-infra
 
-      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-log@main
+      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-workflow-report@main
         with:
-          message: "⏳ [1/4] Ejecutando Terraform (VPC, subredes, IGW, rol OIDC)..."
+          log_message: "[1/4] Ejecutando Terraform (VPC, subredes, IGW, rol OIDC)..."
 
       - name: Terraform apply en el repo del entorno
         uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/dispatch-and-wait@main
@@ -128,11 +128,11 @@ jobs:
              "repo":"https://github.com/${{ github.repository_owner }}/${{ steps.form.outputs.env_name }}-account-infra",
              "status":"provisioned"}
 
-      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-log@main
+      - uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-workflow-report@main
         with:
-          message: "✅ [1/4] Entorno ${{ steps.form.outputs.env_name }} listo. VPC: ${{ steps.tf.outputs.vpc_id }}. Siguiente paso: crear recursos CI/CD."
+          log_message: "[1/4] Entorno ${{ steps.form.outputs.env_name }} listo. VPC: ${{ steps.tf.outputs.vpc_id }}. Siguiente paso: crear recursos CI/CD."
 
       - if: ${{ failure() }}
-        uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-log@main
+        uses: AlejandroDiazBravoUNIR/tfm-reusable-workflows/.github/actions/port-workflow-report@main
         with:
-          message: "❌ [1/4] Falló el aprovisionamiento del entorno. Ver ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          log_message: "[1/4] Falló el aprovisionamiento del entorno. Ver ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
